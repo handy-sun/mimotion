@@ -4,18 +4,27 @@ on:
     workflows: ["刷步数"]
     types:
       - completed
+  schedule:
+    - cron: '17 * * * *' #每小时检查一次，作为刷步数定时触发的兜底
   workflow_dispatch:
 
 jobs:
   repo-sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
-    if: github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch'
+    timeout-minutes: 5
+    if: github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     steps:
       - uses: actions/checkout@v3
         with:
           token: ${{ secrets.PAT }} #此处PAT需要申请，教程详见：README
+      - name: 兜底触发刷步数
+        if: github.event_name == 'schedule'
+        env:
+          PAT: ${{ secrets.PAT }}
+          CRON_HOURS: ${{ vars.CRON_HOURS }}
+        run: bash watchdog.sh
       - name: random cron
+        if: github.event_name != 'schedule'
         run: |
           source cron_convert.sh
           echo "configed CRON_HOURS ${{ vars.CRON_HOURS }}"

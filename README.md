@@ -246,6 +246,14 @@
   next exec time: UTC(14:37) 北京时间(22:37)
   ```
 
+### 定时任务兜底触发
+
+- GitHub 的 `schedule` 触发器偶尔会静默失效：工作流仍是启用状态、cron 表达式也合法，但不再产生定时执行记录（在 Actions 里按 `event:schedule` 筛选即可确认）
+- 为了不再出现"只能手动点一次"的情况，`Random Cron` 增加了一个每小时执行一次的兜底检查（`watchdog.sh`）：
+  - 当前 UTC 小时在 `CRON_HOURS` 变量（未配置时取 `run.yml` 里的 cron）计划内，且 `刷步数` 距上次执行已超过 50 分钟时，通过 `workflow_dispatch` 接口触发一次
+  - 有执行中的记录、或近 50 分钟内刚执行过（上次失败放宽到 3 小时）则跳过，避免重复执行
+- 兜底需要 `PAT` Secret 具备 `Actions: write` 权限（原有的 push 已经要求 `Contents: write`）
+
 ## 本地开发
 
 复制 `.env.example` 文件为 `.env`，并在 `.env` 中填入你的配置信息
