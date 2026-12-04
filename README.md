@@ -254,6 +254,15 @@
   - 有执行中的记录、或近 50 分钟内刚执行过（上次失败放宽到 3 小时）则跳过，避免重复执行
 - 兜底需要 `PAT` Secret 具备 `Actions: write` 权限（原有的 push 已经要求 `Contents: write`）
 
+#### 备用触发：push 心跳（不依赖 GitHub 的定时器）
+
+- 2026-12-01 之后该仓库的 `schedule` 在 GitHub 侧整体失效：workflow 状态仍是 `active`、cron 合法、手动 dispatch 正常，但三个月内的定时记录变成 0 次，重新 disable/enable 也无法恢复。`watchdog.sh` 本身也依赖 `schedule`，所以补了一条不依赖定时器的链路：
+  - `run.yml` 增加 `push` 触发，只匹配 `.heartbeat` 这一个文件（其它提交不会触发，不会和 workflow 自身的提交形成循环）
+  - 本机计划任务 `mimotion-heartbeat`（每天 09:30 / 13:30 / 17:30 / 21:30，勾选"错过就尽快补跑"）执行 `tools/heartbeat.ps1`：先 `git fetch` + `git reset --hard origin/master` 对齐远端，再更新 `.heartbeat` 并推送，从而触发刷步数
+  - 脚本发现工作区有未提交改动时会直接跳过，不会冲掉本地修改
+- 关闭本机触发：`Unregister-ScheduledTask -TaskName mimotion-heartbeat -Confirm:$false`
+- 需要 24 小时不依赖本机开机时，改用外部定时器调用 dispatch 接口（见 `tradeoff` 一节或外部服务配置）
+
 ## 本地开发
 
 复制 `.env.example` 文件为 `.env`，并在 `.env` 中填入你的配置信息
